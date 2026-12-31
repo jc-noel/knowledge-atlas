@@ -3,10 +3,9 @@ uniqueId: "procedural-generation"
 title: "Procedural content generation"
 description: "Create game content algorithmically, with designer-defined rules and inputs rather than manually specifying every output. Randomness is optional."
 discipline: "Generation"
-aliases: []
-prerequisites: []
-related: []
-coverage: "complete"
+aliases: ["PCG","Procedural generation","Algorithmic content generation"]
+prerequisites: ["arrays-lists","seeded-randomness"]
+related: ["bsp","recursion","determinism","termination","probability"]
 reviewed: "2026-12-18"
 ---
 
