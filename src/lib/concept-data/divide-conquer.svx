@@ -214,7 +214,3 @@ Console.WriteLine(MaxRange(new[] { 9, 2, 4 }, 1, 2)); // 4
 - [\[3\] Microsoft Learn, Array.Copy method.](https://learn.microsoft.com/en-us/dotnet/api/system.array.copy) — Range-copy overload and linear copying cost.
 - [\[4\] MIT 6.042J, Mathematics for Computer Science, §10.4.2.](https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-fall-2010/93cad640cf3ed0b23ef70688f452d4d5_MIT6_042JF10_notes.pdf#page=311) — Uneven subproblem sizes and asymptotic recurrences.
 - [\[5\] MIT, Foundations of Software Engineering, Recitation 5.](https://ocw.mit.edu/courses/1-124j-foundations-of-software-engineering-fall-2000/pages/recitations/recitation_5/) — Quicksort partitioning and worst-case complexity.
-
-## Validation
-
-Reviewed 2026-12-21 against retrieved source excerpts. Original C# examples manually inspected; compilation and execution not verified.

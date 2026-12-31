@@ -206,7 +206,3 @@ random = new Random(42);
 - [\[2\] Shaker, Liapis, Togelius, Lopes &amp; Bidarra (2016), Constructive generation methods for dungeons and levels, §3.2, pp. 33–38.](https://www.pcgbook.com/chapter03.pdf) — Spatial partitioning and dungeon room/corridor construction; section text reviewed.
 - [\[3\] Microsoft Learn, Random.Next(Int32, Int32).](https://learn.microsoft.com/dotnet/api/system.random.next) — Inclusive lower and exclusive upper bounds.
 - [\[4\] Microsoft Learn, Local functions.](https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/local-functions) — Local functions, captured variables and recursion.
-
-## Validation
-
-Reviewed 2026-12-21. Original example and complexity derivation inspected; C# compilation and execution not verified.

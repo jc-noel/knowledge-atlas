@@ -201,7 +201,3 @@ string Generate(int seed, int length)
 - [\[3\] Summerville et al. (2018), Procedural Content Generation via Machine Learning.](https://arxiv.org/abs/1702.00539) — Distinguishes learned generation from constructive, search-based and solver-based approaches.
 - [\[4\] Microsoft Learn, Random.Next method.](https://learn.microsoft.com/en-us/dotnet/api/system.random.next?view=net-11.0) — Integer range and upper-bound semantics.
 - [Further reading: Procedural Content Generation via Machine Learning, second edition (2025), Springer.](https://link.springer.com/book/10.1007/978-3-031-84756-1) — Recent book edition; optional reading, not a prerequisite.
-
-## Validation
-
-Reviewed 2026-12-18 against the references above. C# examples inspected; compilation and execution not yet verified.
