@@ -1,0 +1,213 @@
+---
+uniqueId: "bsp"
+title: "Binary space partitioning (BSP)"
+description: "Recursively divide a rectangular region into two smaller regions. The final leaves become districts."
+discipline: "Generation"
+aliases: []
+prerequisites: []
+related: []
+coverage: "complete"
+reviewed: "2026-12-21"
+---
+
+# Binary space partitioning (BSP)
+
+Divide a region into smaller regions using a binary hierarchy, and reason about the geometry, stopping rules and guarantees of the result.
+
+## Prerequisites
+
+Variables, integer arithmetic, if statements, methods and lists. A recursive method calls itself; a base case ends that process. A tuple groups values together; this example uses named tuple fields to represent a rectangle without introducing a separate class.
+
+## 1. What it is and why it matters
+
+Binary space partitioning divides a spatial domain into two parts at each internal node. In general the dividing boundary is a line in two dimensions or a plane in three dimensions. The resulting hierarchy is a binary tree. The original graphics application used preprocessed spatial trees to determine visibility ordering from a viewpoint. [1]
+
+Here we study a restricted form: axis-aligned subdivision of a rectangular integer grid. It is useful for generating districts, rooms and other bounded regions. The technique is a building block, not a complete city or dungeon generator. [2]
+
+Unlike a quadtree, which creates four children per subdivision, this example makes exactly two. Unlike a binary search tree ordered by keys, the branches describe spatial regions.
+
+## 2. A mental model: rectangles and trees
+
+Represent a rectangle by (x, y, width, height), with x increasing rightward and y downward. Its integer cells satisfy x ≤ column &lt; x + width and y ≤ row &lt; y + height. The excluded upper edge makes neighboring rectangles share a boundary without sharing cells.
+
+A vertical cut at offset c produces (x,y,c,h) and (x+c,y,w-c,h). A horizontal cut produces (x,y,w,c) and (x,y+c,w,h-c). In either case the child areas add to the parent area. For positive children, c must be strictly between zero and the dimension being split.
+
+The root represents the original domain. An internal node has two children; a leaf has no children. Depth counts edges from the root. Keeping only leaves is sufficient for drawing a partition, but discards the ancestry needed for some later queries.
+
+**Diagram**
+
+```text
+12 × 8 root
++------------+
+|     |      |
+|  A  |  B   |
+|     |      |
+|-----|------|
+|  C  |  D   |
++------------+
+
+       Root
+       /  \
+    Left  Right
+    / \    / \
+   A   C  B   D
+
+First split vertically at x=6;
+then split each child horizontally at y=4.
+```
+
+## 3. Split rules and termination
+
+Choose the longer eligible dimension, with a fixed tie rule. If every child must be at least m cells wide and high, a vertical cut is eligible only when width ≥ 2m; a horizontal cut requires height ≥ 2m. Both dimensions of the initial region must already meet the minimum.
+
+A midpoint cut is deterministic. A random legal cut adds variation: for a dimension n, the inclusive legal interval is [m,n−m]. In C#, Random.Next(m,n−m+1) includes both ends because the upper argument is exclusive. [3]
+
+Depth and minimum dimensions are separate constraints. A region stops when its depth budget is exhausted or neither axis can be split legally. The maximum depth bounds the recursion even when regions are large. Randomness is optional; the example uses midpoint cuts so its exact output can be traced.
+
+## 4. Worked example: partition a rectangular grid
+
+Create a console project with dotnet new console -n BspPractice, enter its directory, replace Program.cs with the following complete program, and run dotnet run. It uses standard C# local functions and named tuples, with no external packages. [4]
+
+Split receives the current rectangle and remaining depth. It appends terminal rectangles to a shared list. Otherwise it recursively processes both children. The two recursive calls complete before their parent returns.
+
+**Example**
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+var leaves = new List<(int X, int Y, int W, int H)>();
+const int minSize = 3;
+
+void Split(int x, int y, int w, int h, int depth)
+{
+    bool canX = w >= 2 * minSize;
+    bool canY = h >= 2 * minSize;
+
+    if (depth == 0 || (!canX && !canY))
+    {
+        leaves.Add((x, y, w, h));
+        return;
+    }
+
+    if (canX && (!canY || w >= h))
+    {
+        int cut = w / 2;
+        Split(x, y, cut, h, depth - 1);
+        Split(x + cut, y, w - cut, h, depth - 1);
+    }
+    else
+    {
+        int cut = h / 2;
+        Split(x, y, w, cut, depth - 1);
+        Split(x, y + cut, w, h - cut, depth - 1);
+    }
+}
+
+Split(0, 0, 12, 8, 2);
+foreach (var r in leaves)
+    Console.WriteLine($"{r.X},{r.Y}: {r.W}x{r.H}");
+```
+
+**Expected result**
+
+0,0: 6x4; 0,4: 6x4; 6,0: 6x4; 6,4: 6x4 (one per line). This example assumes positive initial dimensions at least minSize and nonnegative depth. It is not a general-purpose public API.
+
+## 5. Trace, invariants and complexity
+
+The 12×8 root splits into two 6×8 regions. Each then splits horizontally into two 6×4 regions. Four leaves cover 96 cells. For an odd width such as 7, a midpoint cut produces widths 3 and 4, not 3 and 3; subtracting the cut preserves the remainder.
+
+Inductively, every legal split preserves coverage and disjointness, so the leaves partition the root. If there are L leaves, a tree with two children at every internal node has L−1 internal nodes and 2L−1 total nodes. With constant work per call, generation costs O(L) time, O(L) leaf storage and O(d) recursion stack for maximum depth d. At most 2^d leaves are possible; early stops can reduce that number.
+
+Append this grid-based check after the printing loop. It verifies coverage, bounds, minimum dimensions and non-overlap for the small example. Its cost depends on grid area, unlike the partition generator itself.
+
+**Example**
+
+```csharp
+var coverage = new int[12, 8];
+foreach (var r in leaves)
+{
+    if (r.X < 0 || r.Y < 0 || r.W < minSize ||
+        r.H < minSize || r.X + r.W > 12 ||
+        r.Y + r.H > 8)
+        throw new Exception("Invalid rectangle");
+
+    for (int x = r.X; x < r.X + r.W; x++)
+        for (int y = r.Y; y < r.Y + r.H; y++)
+            coverage[x, y]++;
+}
+foreach (int count in coverage)
+    if (count != 1)
+        throw new Exception("Gap or overlap");
+Console.WriteLine("Partition valid");
+```
+
+**Expected result**
+
+Partition valid. Try depth 0, odd dimensions (adjust coverage dimensions and bounds together), and a 3×3 root. For the latter, neither axis can split. These checks do not prove that rooms or roads are connected.
+
+## 6. Common mistakes and debugging
+
+Using width/2 for both children loses a column when width is odd. Use the cut for one child and the remaining width for the other.
+
+Testing width > minSize rather than width ≥ 2 × minSize permits undersized children. Check axis eligibility before choosing a cut.
+
+Passing unchanged depth or an unchanged rectangle can prevent termination. Keep a decreasing depth budget and positive child dimensions.
+
+Reinitializing Random with the same seed inside every recursive call can repeat the same choices. Create one seeded instance for the generation run. Exact cross-runtime random output is not promised.
+
+Confusing a partition with a navigable map: rectangles covering the domain do not establish doors, corridors or roads. Also avoid treating a flat leaf list as a retained tree.
+
+## 7. Applying the idea
+
+For a dungeon, place one room fully inside each leaf, then connect representative rooms from sibling subtrees. If each subtree is internally connected and a valid corridor joins the two, their union is connected. This is an inductive connectivity argument, conditional on successful corridor construction. [2]
+
+For a city, use leaves as district envelopes and reserve setbacks before placing buildings. Decide separately where roads cross boundaries and how districts connect. Axis-aligned cuts tend toward rectilinear layouts; organic streets may need another generation method.
+
+The existing Interactive Lab contains a seeded rectangular subdivision demonstration. It uses a different split rule and stopping threshold from this C# example, so its exact partitions need not match. Related concepts: recursion, divide and conquer, seeded randomness, graph connectivity and rectangular arrays.
+
+## 8. Review questions
+
+1. What makes a BSP tree binary? 2. With minimum size 3, which cuts are legal for width 7? 3. Why does depth 3 permit at most eight leaves? 4. Does non-overlap imply connectivity of rooms? 5. What information is lost when only leaves are retained?
+
+**Answer**
+
+1. Every split creates two children. 2. Offsets 3 and 4. 3. Each level can at most double the number of nodes. 4. No; traversable connections must be established separately. 5. Parent-child relationships and the sequence of spatial subdivisions.
+
+## 9. Independent practice: seeded legal cuts
+
+Replace midpoint cuts with seeded random cuts while retaining the axis selection, minimum size and depth rules. Generate twice with seed 42 and compare the ordered rectangle lists. Try other seeds, depth zero and odd dimensions. Run the coverage check for each generated partition. Do not require every different seed to produce a different layout.
+
+Try independently before revealing the changes.
+
+**Answer**
+
+Create one Random instance outside Split. Choose the cut from the inclusive legal interval for the selected axis. Clear leaves and reset the Random instance before repeating a generation with the same seed.
+
+**Solution**
+
+```csharp
+// Add before Split:
+var random = new Random(42);
+
+// Replace the vertical midpoint:
+int cut = random.Next(minSize, w - minSize + 1);
+
+// Replace the horizontal midpoint:
+int cut = random.Next(minSize, h - minSize + 1);
+
+// Before repeating the root call:
+leaves.Clear();
+random = new Random(42);
+```
+
+## References
+
+- [\[1\] Fuchs, Kedem &amp; Naylor (1980), On Visible Surface Generation by a Priori Tree Structures, SIGGRAPH.](https://www.researchgate.net/publication/30869999_On_Visible_Surface_Generation_by_a_Priori_Tree_Structures) — Original visibility application; abstract and accessible paper text reviewed. DOI 10.1145/965105.807481.
+- [\[2\] Shaker, Liapis, Togelius, Lopes &amp; Bidarra (2016), Constructive generation methods for dungeons and levels, §3.2, pp. 33–38.](https://www.pcgbook.com/chapter03.pdf) — Spatial partitioning and dungeon room/corridor construction; section text reviewed.
+- [\[3\] Microsoft Learn, Random.Next(Int32, Int32).](https://learn.microsoft.com/dotnet/api/system.random.next) — Inclusive lower and exclusive upper bounds.
+- [\[4\] Microsoft Learn, Local functions.](https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/local-functions) — Local functions, captured variables and recursion.
+
+## Validation
+
+Reviewed 2026-12-21. Original example and complexity derivation inspected; C# compilation and execution not verified.
