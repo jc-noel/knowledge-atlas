@@ -3,10 +3,9 @@ uniqueId: "divide-conquer"
 title: "Divide and conquer"
 description: "Break one spatial problem into smaller independent problems, then combine their results."
 discipline: "Generation"
-aliases: []
-prerequisites: []
-related: []
-coverage: "complete"
+aliases: ["Divide-and-conquer","Divide-and-conquer algorithms","Divide and conquer strategy"]
+prerequisites: ["recursion","arrays-lists"]
+related: ["bsp","complexity","trees","spatial-index"]
 reviewed: "2026-12-21"
 ---
 
