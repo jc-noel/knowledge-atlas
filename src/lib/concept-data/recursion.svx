@@ -1,0 +1,217 @@
+---
+uniqueId: "recursion"
+title: "Recursion"
+description: "A function calls itself on smaller inputs; a base case stops the process. Trace the subdivision of one rectangle."
+discipline: "Generation"
+aliases: []
+prerequisites: []
+related: []
+coverage: "complete"
+reviewed: "2026-12-21"
+---
+
+# Recursion
+
+Solve a problem by reducing it to smaller instances of itself, then understand how the results return to the original caller.
+
+## Prerequisites
+
+Variables, integer arithmetic, conditionals, methods, return values and loops. A method call transfers control to a method with supplied arguments. A return ends that invocation and optionally supplies a value to its caller. An array is an indexed collection; its first element is at index zero.
+
+## 1. What it is and why it matters
+
+Recursion occurs when a method invokes itself, directly or through other methods. Each invocation is a separate execution of the method body. The same code can therefore process different inputs at different stages of a computation. [1]
+
+For example, counting the cells in a subdivided region can be expressed as counting the cells in its two children and adding their results. A region without children can be counted directly. This mirrors the structure of a BSP tree.
+
+Recursion is a technique for expressing computation, not a requirement for repetition. A loop is often clearer for a simple sequence. Recursive definitions are particularly natural for nested structures such as trees and for problems that decompose into smaller instances. [2]
+
+## 2. A mental model: calls and returns
+
+Imagine a method SumTo(n) whose contract is to return the sum of the integers from 1 through n, for nonnegative n. SumTo(0) returns zero. SumTo(3) needs the answer to SumTo(2), then adds three. Each caller waits until its child returns.
+
+Conceptually, an active invocation has a frame containing its arguments, local state and continuation information. Frames are arranged in last-in, first-out order: the newest unfinished call completes before its caller can continue. This is a useful model of the runtime stack, not a promise about the physical placement of every variable after compiler optimization. [1, 3]
+
+The diagram traces the original example below. Cyan arrows represent calls; coral arrows represent returned values. The bottom invocation does not call another method.
+
+**Diagram**
+
+```text
+sum-trace
+```
+
+## 3. Base cases, progress and correctness
+
+A base case solves an input without further recursion. A recursive case reduces the problem and combines the smaller result with any remaining work. Multiple base cases or recursive calls are possible.
+
+For SumTo, the nonnegative integer n is a progress measure. Every recursive call subtracts one, so the measure cannot decrease indefinitely without reaching zero. A base case alone is insufficient: a call with n+1 would move away from it.
+
+To establish correctness, first verify SumTo(0)=0. Then assume SumTo(n−1) satisfies its contract and observe that adding n produces the required sum through n. Together with termination, this is an induction argument. For branching recursion, the same reasoning must apply to every recursive child. [1, 2]
+
+## 4. Worked example: trace a recursive sum
+
+Create a console project using dotnet new console -n RecursionPractice, enter its directory, replace Program.cs with the complete program and run dotnet run. No additional packages are required. The example uses a C# local function, which may call itself. [4]
+
+The input guard deliberately limits this teaching example to 0 through 100. It is not a universal safe recursion limit. The two logging statements surround the recursive call so you can see the order in which execution enters and leaves each invocation.
+
+**Example**
+
+```csharp
+using System;
+
+int SumTo(int n)
+{
+    if (n < 0 || n > 100)
+        throw new ArgumentOutOfRangeException(nameof(n));
+
+    Console.WriteLine($"Enter {n}");
+    if (n == 0)
+    {
+        Console.WriteLine("Return 0");
+        return 0;
+    }
+
+    int smaller = SumTo(n - 1);
+    int result = n + smaller;
+    Console.WriteLine($"Return {result}");
+    return result;
+}
+
+Console.WriteLine($"Total: {SumTo(3)}");
+```
+
+**Expected result**
+
+Nine lines in order: Enter 3; Enter 2; Enter 1; Enter 0; Return 0; Return 1; Return 3; Return 6; Total: 6. Each semicolon here separates an output line. The example has been traced but not compiled.
+
+## 5. Trace, test and compare with iteration
+
+SumTo(3) makes four invocations including the base case. For general n in the permitted domain, it makes n+1 invocations. Ignoring logging and treating integer operations as constant cost, time is O(n) and active frame storage is O(n). The input bound is fixed in this example; the asymptotic description concerns the algorithm as the bound grows.
+
+The loop below accumulates the same result without a chain of suspended calls. It takes O(n) time and O(1) auxiliary space. Append it to the previous program and compare both implementations. This comparison is a useful cross-check, not a proof by itself.
+
+The closed-form result n(n+1)/2 provides a separate mathematical check. Test zero, one, three and the upper bound. Invalid inputs should throw before logging or making another recursive call.
+
+**Example**
+
+```csharp
+int SumIterative(int n)
+{
+    if (n < 0 || n > 100)
+        throw new ArgumentOutOfRangeException(nameof(n));
+
+    int total = 0;
+    for (int i = 1; i <= n; i++)
+        total += i;
+    return total;
+}
+
+foreach (int n in new[] { 0, 1, 3, 100 })
+{
+    int expected = n * (n + 1) / 2;
+    if (SumTo(n) != expected ||
+        SumIterative(n) != expected)
+        throw new Exception("Incorrect sum");
+}
+Console.WriteLine("All checks passed");
+```
+
+**Expected result**
+
+The recursive logging is followed by All checks passed. The expected sums are 0, 1, 6 and 5050. Separately call SumTo(-1) and SumTo(101) to verify the input guard.
+
+## 6. Common mistakes and debugging
+
+A missing base case, an unreachable base case or a child that repeats the same input can lead to unbounded recursion. Trace the smallest inputs and write down the progress measure for each recursive branch.
+
+Even terminating recursion may exceed available stack space. .NET normally terminates the process on stack overflow; ordinary try/catch is not a recovery strategy. Prefer bounded recursion or an explicit work stack when depth can become large. [3]
+
+Do not confuse depth with total calls. Two recursive children at every nonterminal node can produce exponentially many calls in depth even though only one path is active at a time.
+
+Do not assume that putting a recursive call last guarantees constant stack space in C#. Choose iteration when constant auxiliary space is required. Numeric overflow is a separate issue from stack overflow; the teaching sum uses a small input domain.
+
+Shared mutable state can be modified by several invocations. Keep per-call variables local and deliberately manage shared collections. For graph traversal, mark visited nodes before recursing into neighbors so cycles do not cause repeated visits.
+
+## 7. Applying the idea: branching recursion
+
+A recursive BSP generator can count terminal regions without retaining their geometry. For an idealized full binary subdivision with exactly d levels and no early stopping, depth zero represents one leaf; otherwise each of two children contributes its own leaf count.
+
+This original example deliberately evaluates both branches, illustrating the work of visiting a full tree. It is not an efficient way to calculate a power of two. A real BSP algorithm also checks geometric eligibility, so its actual leaf count can be smaller.
+
+For depth d, the full call tree contains 2^(d+1)−1 calls and 2^d leaves. Time is O(2^d) and active stack space is O(d). An explicit stack can represent pending nodes instead of relying on nested method calls. Related concepts: BSP, divide and conquer, termination, DFS and graph traversal.
+
+**Diagram**
+
+```text
+branch-tree
+```
+
+**Example**
+
+```csharp
+using System;
+
+int CountLeaves(int depth)
+{
+    if (depth < 0 || depth > 12)
+        throw new ArgumentOutOfRangeException(nameof(depth));
+    if (depth == 0)
+        return 1;
+
+    int left = CountLeaves(depth - 1);
+    int right = CountLeaves(depth - 1);
+    return left + right;
+}
+
+Console.WriteLine(CountLeaves(2));
+```
+
+**Expected result**
+
+4. Seven calls are made, but at most three CountLeaves invocations are active at once.
+
+## 8. Review questions
+
+1. What is the difference between a base case and a recursive case? 2. Why does SumTo(n−1) terminate for nonnegative n? 3. What is returned by SumTo(4)? 4. How many calls and active frames can CountLeaves(3) require? 5. When might a loop or explicit stack be preferable?
+
+**Answer**
+
+1. A base case returns without recursion; a recursive case uses smaller instances. 2. Each call reduces a nonnegative integer until zero. 3. 10. 4. Fifteen total calls and at most four active CountLeaves frames. 5. For simple sequential work or when nesting depth is too large or unpredictable.
+
+## 9. Independent practice: sum an array recursively
+
+Write SumArray(int[] values, int index) that returns the sum from index through the end of an array. Assume values is non-null, contains at most 100 integers between −100 and 100, and index is between zero and values.Length inclusive. Use the index as your progress measure; do not copy the array or use a loop in the recursive method.
+
+Test an empty array, a single element, negative values, and a call starting in the middle. Try independently before revealing the solution.
+
+**Answer**
+
+When index equals the array length, no elements remain and the result is zero. Otherwise add the current element to the sum starting at index+1. Remaining length decreases by one per call.
+
+**Solution**
+
+```csharp
+int SumArray(int[] values, int index)
+{
+    if (index == values.Length)
+        return 0;
+
+    return values[index] + SumArray(values, index + 1);
+}
+
+Console.WriteLine(SumArray(new int[0], 0)); // 0
+Console.WriteLine(SumArray(new[] { 7 }, 0)); // 7
+Console.WriteLine(SumArray(new[] { 4, -2, 3 }, 0)); // 5
+Console.WriteLine(SumArray(new[] { 4, -2, 3 }, 1)); // 1
+```
+
+## References
+
+- [\[1\] Cornell University, CS 2110, Lecture 6: Recursion (Fall 2026).](https://courses.cis.cornell.edu/courses/cs2110/2026fa/lectures/lec06/) — Recursive contracts, base cases, induction and call-frame execution.
+- [\[2\] MIT, 6.031 Software Construction, Reading 14: Recursion.](https://web.mit.edu/6.031/www/sp21/classes/14-recursion/) — Recursive decomposition, iterative comparison and execution model.
+- [\[3\] Microsoft Learn, System.StackOverflowException.](https://learn.microsoft.com/en-us/dotnet/api/system.stackoverflowexception) — Runtime stack overflow and process termination.
+- [\[4\] Microsoft Learn, Local functions.](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/building-software/local-functions) — C# local functions and recursive calls.
+
+## Validation
+
+Reviewed 2026-12-21 against the linked source excerpts. Original C# examples and expected results manually traced; compilation and execution not verified.
