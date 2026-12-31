@@ -3,10 +3,9 @@ uniqueId: "recursion"
 title: "Recursion"
 description: "A function calls itself on smaller inputs; a base case stops the process. Trace the subdivision of one rectangle."
 discipline: "Generation"
-aliases: []
-prerequisites: []
-related: []
-coverage: "complete"
+aliases: ["Recursive functions","Recursive methods","Recursive calls"]
+prerequisites: ["arrays-lists"]
+related: ["bsp","divide-conquer","termination","dfs","traversal","complexity"]
 reviewed: "2026-12-21"
 ---
 
