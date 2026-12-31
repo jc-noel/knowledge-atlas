@@ -1,0 +1,12 @@
+---
+uniqueId: procedural-content-generation
+title: Procedural Content generation
+description: Create content algorithmically, with designer-defined rules and inputs rather than manually specifying every output. Randomness is optional.
+discipline: generation
+---
+
+# Procedural Content Generation
+
+## Overview
+
+Test test test
