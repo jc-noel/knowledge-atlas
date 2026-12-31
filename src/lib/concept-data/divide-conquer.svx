@@ -1,0 +1,221 @@
+---
+uniqueId: "divide-conquer"
+title: "Divide and conquer"
+description: "Break one spatial problem into smaller independent problems, then combine their results."
+discipline: "Generation"
+aliases: []
+prerequisites: []
+related: []
+coverage: "complete"
+reviewed: "2026-12-21"
+---
+
+# Divide and conquer
+
+Design algorithms by breaking a problem into smaller instances, solving them and assembling their answers.
+
+## Prerequisites
+
+Methods, recursion, arrays, loops and comparisons. An array has a fixed length and zero-based indices. A sorted array here means its values never decrease from left to right. Logarithms are introduced below.
+
+## 1. What it is and why it matters
+
+Divide and conquer is an algorithm design strategy. Divide the input into smaller problems of the same kind, solve those problems, then combine their answers. Small enough inputs can be solved directly. Merge sort is a classic example. [1, 2]
+
+Recursion describes how a method invokes itself; divide and conquer describes how the problem is structured. A recursive countdown has only one smaller instance and does not illustrate the usual branching form. A bottom-up merge sort can implement the same decomposition without recursive calls.
+
+The strategy is useful when smaller instances are easier to solve and their answers can be combined efficiently. It is not automatically faster than a loop: the costs of subdivision, solving and combination all matter.
+
+## 2. A mental model: split, solve, combine
+
+Suppose the input is [7, 2, 5, 1]. Split it into [7, 2] and [5, 1], then split each pair into single values. A single value is already sorted. Merge each pair into ascending order, then merge the two sorted pairs.
+
+Merging is not concatenation. Joining [2, 7] and [1, 5] directly would leave 7 before 1. Instead, repeatedly select the smaller of the first remaining values. When one side is exhausted, append the rest of the other side.
+
+The diagram shows the logical decomposition, not simultaneous execution. The implementation below completes the left recursive call before starting the right.
+
+**Diagram**
+
+```text
+merge-tree
+```
+
+## 3. Designing a divide-and-conquer algorithm
+
+Define the contract first: the output must be sorted and contain exactly the input values with their original multiplicities. Define the base case for lengths zero and one. For length n ≥ 2, split at floor(n/2), so both children are strictly smaller and their lengths sum to n.
+
+The conquer step applies the same contract to each child. The combine step assumes the children are already sorted. This assumption is justified by the recursive contract, not by the original input being sorted.
+
+Correctness follows by induction on length. The base cases satisfy the contract. Assuming the smaller calls are correct, the merge consumes every child element exactly once and selects the smallest remaining element at each step. Thus the output preserves multiplicity and is sorted. [2]
+
+## 4. Worked example: merge sort in C#
+
+Create a console project with dotnet new console -n DivideConquerPractice, enter its directory, replace Program.cs with this complete program and run dotnet run. No external packages are needed.
+
+This version returns a new array without changing the input. Array.Copy(source, sourceIndex, destination, destinationIndex, length) copies a specified range. [3] At each merge, i and j track the next unused elements and k tracks the next output position. The &lt;= comparison chooses the left element on ties, preserving the relative order of equal keys if the algorithm is adapted to records.
+
+**Example**
+
+```csharp
+using System;
+
+int[] MergeSort(int[] values)
+{
+    if (values.Length <= 1)
+        return (int[])values.Clone();
+
+    int mid = values.Length / 2;
+    int[] left = new int[mid];
+    int[] right = new int[values.Length - mid];
+
+    Array.Copy(values, 0, left, 0, left.Length);
+    Array.Copy(values, mid, right, 0, right.Length);
+
+    return Merge(MergeSort(left), MergeSort(right));
+}
+
+int[] Merge(int[] left, int[] right)
+{
+    int[] result = new int[left.Length + right.Length];
+    int i = 0, j = 0, k = 0;
+
+    while (i < left.Length && j < right.Length)
+    {
+        if (left[i] <= right[j])
+            result[k++] = left[i++];
+        else
+            result[k++] = right[j++];
+    }
+
+    while (i < left.Length)
+        result[k++] = left[i++];
+
+    while (j < right.Length)
+        result[k++] = right[j++];
+
+    return result;
+}
+
+int[] input = { 7, 2, 5, 1 };
+Console.WriteLine(string.Join(", ", MergeSort(input)));
+Console.WriteLine(string.Join(", ", input));
+```
+
+**Expected result**
+
+First line: 1, 2, 5, 7. Second line: 7, 2, 5, 1. The postfix increment i++ uses the current index and then increases it by one. The method assumes a non-null array.
+
+## 5. Trace, complexity and verification
+
+For the final merge, compare 2 and 1, take 1; compare 2 and 5, take 2; compare 7 and 5, take 5; append 7. At every step the output prefix is sorted and contains the smallest elements consumed so far.
+
+For powers of two, T(n)=2T(n/2)+Θ(n): two half-size sorts plus linear copying and merging. Θ denotes a tight asymptotic bound. Each level handles n elements in total; halving n until one takes log₂(n) levels. For example, 8→4→2→1 takes three levels. Hence time is Θ(n log n) for n≥2. Uneven halves have the same asymptotic bound. [1, 4]
+
+This implementation allocates Θ(n log n) array elements cumulatively, but peak live auxiliary array storage is O(n): along an active branch the retained arrays shrink geometrically, and completed sibling results are bounded by their parent sizes. Stack depth is O(log n). Actual managed heap size depends on garbage collection; cumulative allocations are not peak live memory.
+
+Append the checks below. Array.Sort provides an independent comparison implementation; SequenceEqual compares the ordered values, including duplicates. Add using System.Linq; at the top of Program.cs. The input-preservation check compares against a snapshot.
+
+**Diagram**
+
+```text
+merge-cost
+```
+
+**Example**
+
+```csharp
+int[][] cases =
+{
+    new int[0],
+    new[] { 4 },
+    new[] { 3, 1, 3, -2, 0 },
+    new[] { 1, 2, 3, 4 },
+    new[] { 4, 3, 2, 1 }
+};
+
+foreach (int[] values in cases)
+{
+    int[] snapshot = (int[])values.Clone();
+    int[] expected = (int[])values.Clone();
+    Array.Sort(expected);
+
+    int[] actual = MergeSort(values);
+    if (!actual.SequenceEqual(expected) ||
+        !values.SequenceEqual(snapshot))
+        throw new Exception("Sort check failed");
+}
+Console.WriteLine("All checks passed");
+```
+
+**Expected result**
+
+All checks passed after the original two output lines. These cases exercise empty, singleton, odd-length, duplicate, negative, sorted and reversed inputs. They do not establish stability for records or prove correctness for every array.
+
+## 6. Common mistakes and debugging
+
+Stopping only at length one leaves an empty array without a base case. Use length ≤ 1.
+
+Allocating two halves of length n/2 loses an element for odd n. Use n−mid for the second half.
+
+Reading either array before checking its index can cause an out-of-range exception. Stop the comparison loop when either side runs out, then copy the remainder.
+
+Concatenating sorted halves is not a merge. Test interleaved values and duplicates. Choosing the right side on equal keys can break stability.
+
+Assuming all divide-and-conquer algorithms cost O(n log n) is incorrect. Unbalanced divisions or expensive combination can change the bound. Also, recursion does not imply parallel execution.
+
+## 7. Applying the idea
+
+BSP divides a spatial region into children; a bottom-up query can combine their areas or bounding boxes. A generator that only subdivides and emits leaves need not perform a nontrivial combine step. Quicksort instead performs substantial partitioning before recursive sorting, with little combination work; badly unbalanced partitions can lead to quadratic time. [5]
+
+Binary search discards one half at each step and is often classified more specifically as decrease-and-conquer. Dynamic programming is useful when smaller problems overlap and their results can be reused. These distinctions help choose a strategy rather than treating every recursive algorithm as identical.
+
+For Sector D, a hierarchical geometry query might compute a bounding rectangle for each child and combine the two. Use a simple linear scan instead if a hierarchy offers no practical benefit. Related concepts: recursion, BSP, complexity, trees and spatial indexes.
+
+## 8. Review questions
+
+1. What are the three stages? 2. Why is an empty array a valid base case? 3. How do you split seven elements? 4. Why is merging linear? 5. Why does merge sort have logarithmic depth but n log n work? 6. Does divide and conquer require recursion?
+
+**Answer**
+
+1. Divide, solve, combine. 2. It is already sorted. 3. Three and four. 4. Each output position consumes one element, with constant work per position. 5. Each level processes n elements, and the number of levels grows logarithmically. 6. No; bottom-up implementations can use loops.
+
+## 9. Independent practice: find the maximum
+
+Implement MaxRange(int[] values, int start, int length) for a non-null array and a valid, nonempty range. Return the maximum without sorting or copying. Divide the range in half, solve both halves and combine with Math.Max. Test one element, odd lengths, all-negative values and a subrange. Compare against a simple loop.
+
+Try independently before revealing the solution. Explain why this approach still takes linear time even though the recursion depth is logarithmic.
+
+**Answer**
+
+A one-element range returns that element. Otherwise each child covers a disjoint portion and the maximum of their maxima is the maximum of the whole range. There are n leaves and n−1 internal nodes, giving Θ(n) work and O(log n) stack space.
+
+**Solution**
+
+```csharp
+int MaxRange(int[] values, int start, int length)
+{
+    if (length == 1)
+        return values[start];
+
+    int leftLength = length / 2;
+    int left = MaxRange(values, start, leftLength);
+    int right = MaxRange(values, start + leftLength,
+                         length - leftLength);
+    return Math.Max(left, right);
+}
+
+Console.WriteLine(MaxRange(new[] { -8, -2, -5 }, 0, 3)); // -2
+Console.WriteLine(MaxRange(new[] { 9, 2, 4 }, 1, 2)); // 4
+```
+
+## References
+
+- [\[1\] MIT 6.046J, Introduction to Algorithms, Divide and Conquer lecture.](https://ocw.mit.edu/courses/6-046j-introduction-to-algorithms-sma-5503-fall-2005/9cdb6914be3e87215cb86f327ee4180b_lec3.pdf#page=4) — Merge sort recurrence and decomposition.
+- [\[2\] Pat Morin, Open Data Structures, §11.1.1 Merge-Sort.](https://opendatastructures.org/newhtml/ods/latex2/sorting.html) — Recursive sorting and merging.
+- [\[3\] Microsoft Learn, Array.Copy method.](https://learn.microsoft.com/en-us/dotnet/api/system.array.copy) — Range-copy overload and linear copying cost.
+- [\[4\] MIT 6.042J, Mathematics for Computer Science, §10.4.2.](https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-fall-2010/93cad640cf3ed0b23ef70688f452d4d5_MIT6_042JF10_notes.pdf#page=311) — Uneven subproblem sizes and asymptotic recurrences.
+- [\[5\] MIT, Foundations of Software Engineering, Recitation 5.](https://ocw.mit.edu/courses/1-124j-foundations-of-software-engineering-fall-2000/pages/recitations/recitation_5/) — Quicksort partitioning and worst-case complexity.
+
+## Validation
+
+Reviewed 2026-12-21 against retrieved source excerpts. Original C# examples manually inspected; compilation and execution not verified.
