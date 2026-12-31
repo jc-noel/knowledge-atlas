@@ -1,12 +1,208 @@
 ---
-uniqueId: procedural-content-generation
-title: Procedural Content generation
-description: Create content algorithmically, with designer-defined rules and inputs rather than manually specifying every output. Randomness is optional.
-discipline: generation
+uniqueId: "procedural-generation"
+title: "Procedural content generation"
+description: "Create game content algorithmically, with designer-defined rules and inputs rather than manually specifying every output. Randomness is optional."
+discipline: "Generation"
+aliases: []
+prerequisites: []
+related: []
+coverage: "complete"
+reviewed: "2026-12-18"
 ---
 
-# Procedural Content Generation
+# Procedural content generation
 
-## Overview
+Design generators that produce useful content, not merely random variation.
 
-Test test test
+## Prerequisites
+
+Variables, conditionals and loops; the example also uses a method, a character array and a seeded Random instance. A character array is a fixed-length indexed sequence of characters, starting at index 0. A method groups instructions under a name; arguments provide its inputs and return supplies its result. You can read the example before studying these concepts in depth.
+
+## 1. What it is and why it matters
+
+Procedural content generation (PCG) produces game content through algorithms, sometimes under human guidance. The designer specifies the process and its controls rather than individually placing every room, object or terrain feature. Examples include levels, maps, items and quests. [1]
+
+A procedure is a sequence of operations. It can be entirely deterministic: a rule that fills a rectangular grid with a repeating pattern is procedural even without a random number generator. A hand-authored list of room layouts is not itself a generator; code that selects, assembles or transforms those rooms under rules can form one.
+
+PCG is useful when many valid variations are needed, when manually producing all content is costly, or when a world must be generated as it grows. The tradeoff is that designing, testing and tuning the generator can itself be substantial work. Variety alone does not guarantee quality.
+
+## 2. A mental model
+
+Think of a generator as a function from inputs to a content representation. Inputs may include a size, seed, design settings, and existing world state. Its output might be a grid, graph or collection of geometric shapes. Keep the representation distinct from the rendering so rules and tests can inspect the actual content.
+
+A seed initializes a pseudorandom generator. A pseudorandom generator produces a sequence of values from internal state; drawing a value advances that state. For reproducibility, repeat the seed, settings, generation algorithm and random call order under the same relevant runtime behavior. Microsoft explicitly cautions that Random sequences are not guaranteed across major .NET versions. [2]
+
+A constraint is a condition that output must satisfy, such as a reachable exit. A quality preference is a desirable property, such as varied route lengths. A generator can satisfy all constraints and still produce boring content. Decide which conditions are mandatory before deciding how to score quality.
+
+**Diagram**
+
+```text
+Inputs (seed, size, settings)
+            ↓
+     Generation algorithm
+            ↓
+      Grid / graph / geometry
+            ↓
+      Validate constraints
+            ↓
+    Accepted content → Renderer
+            ↘ invalid: reject / repair / report failure
+
+Not every generator requires a separate rejection step;
+some enforce constraints during construction.
+```
+
+## 3. Families of methods
+
+Constructive methods build output through rules, often maintaining desired properties as construction proceeds. Recursive subdivision divides an area into smaller regions; randomized depth-first maze carving grows passages through reachable cells. A constructive approach does not inherently guarantee every desired property.
+
+Generate-and-test methods create a candidate and check it, accepting valid candidates and rejecting or repairing invalid ones. Repeated attempts need a stopping rule. Search-based approaches use evaluation to guide the exploration of candidate content; solver-based methods express requirements for a solver to satisfy. These approaches can be combined rather than treated as mutually exclusive categories. [1, 3]
+
+Noise functions can create spatially varying values, which can be transformed into terrain or texture data. Grammars apply production rules to build structured content. Machine-learning approaches can learn from existing examples; such models are optional, not a prerequisite for PCG. [1, 3]
+
+Choose a method based on the representation, constraints, required speed and how much control the designer needs. For example, constructing a connected corridor directly is simpler than generating arbitrary walls and repeatedly testing whether a path exists.
+
+## 4. Worked example: generate a walkable corridor
+
+Build a one-dimensional corridor containing a start S, exit E, empty floor . and collectible coin C. All four characters represent walkable cells. The generator reserves both endpoints and independently decides whether to place a coin in each interior cell. This intentionally simple example illustrates construction, parameterization, reproducibility and validation without a game engine.
+
+Random.Next(5) normally returns an integer from 0 through 4; the upper bound is excluded. Selecting only zero gives a nominal probability of 1/5 per draw. [4] With ten interior positions the expected coin count is 10 × 1/5 = 2, not a guarantee of exactly two coins. The output can contain none or several.
+
+Use a local C# console project: run dotnet new console -n PcgPractice, enter that directory, replace Program.cs with the complete example, and run dotnet run. An already installed compatible .NET SDK and console template are required; the example uses only the base library. If offline restore fails, check that the SDK's targeting packs are installed. No external package is used.
+
+**Example**
+
+```csharp
+using System;
+
+string Generate(int seed, int length)
+{
+    if (length < 2)
+        throw new ArgumentOutOfRangeException(nameof(length));
+
+    var random = new Random(seed);
+    var cells = new char[length];
+    cells[0] = 'S';
+    cells[length - 1] = 'E';
+
+    for (int i = 1; i < length - 1; i++)
+    {
+        // One of five equally likely integer outcomes places a coin.
+        cells[i] = random.Next(5) == 0 ? 'C' : '.';
+    }
+
+    return new string(cells);
+}
+
+string first = Generate(42, 12);
+string second = Generate(42, 12);
+Console.WriteLine(first);
+Console.WriteLine(second);
+Console.WriteLine(first == second);
+Console.WriteLine(Generate(42, 2));
+```
+
+**Expected result**
+
+Four output lines: the first two are identical 12-character layouts starting S and ending E; the third is True; the fourth is SE. Exact random layouts are intentionally not specified across runtimes. This example was inspected but not compiled or executed in this review.
+
+## 5. Trace and test the generator
+
+For length 2 the interior loop has zero iterations, so only S and E are produced. For length 12 it has ten iterations, one for each interior index 1 through 10. Length below 2 throws before the array is allocated. Since all cells are walkable and adjacent in a single row, every generated corridor is connected by construction.
+
+The time cost grows linearly with length: O(n) for n cells, because the loop visits each interior cell once. The output and temporary character array use O(n) space. This is an analysis of the example, not a benchmark.
+
+Add the following checks after the example's final Console.WriteLine. They verify shape, allowed symbols and repeatability across 100 seeds. Passing a finite seed sweep does not prove all possible properties. Separately try Generate(42, 1) and confirm it throws ArgumentOutOfRangeException.
+
+**Example**
+
+```csharp
+for (int seed = 0; seed < 100; seed++)
+{
+    string row = Generate(seed, 12);
+    if (row.Length != 12 || row[0] != 'S' ||
+        row[row.Length - 1] != 'E')
+        throw new Exception("Invalid layout");
+
+    for (int i = 1; i < row.Length - 1; i++)
+        if (row[i] != '.' && row[i] != 'C')
+            throw new Exception("Invalid interior cell");
+
+    if (row != Generate(seed, 12))
+        throw new Exception("Not reproducible");
+}
+Console.WriteLine("100 seeds checked");
+```
+
+**Expected result**
+
+Expected: 100 seeds checked after the original output. Any failed condition throws. No C# execution was performed during this review.
+
+## 6. Common mistakes and debugging
+
+Mistake: equating randomness with procedural generation. Start with a valid structure and add controlled variation; randomly placing walls without considering connectivity can make an exit inaccessible.
+
+Mistake: assuming a seed alone is a permanent save format. Record generator version and parameters as well, or save the generated layout when exact compatibility is required.
+
+Mistake: retrying forever until a candidate works. Set an attempt limit and handle failure explicitly, or construct a solution that meets the constraint by design.
+
+Mistake: inspecting only the attractive output. Test minimum sizes, invalid inputs, difficult seeds and required invariants. Use sample statistics to measure variety and visual review to judge subjective qualities.
+
+Mistake: generating in the drawing function on every frame. Generate or update the model deliberately; render its stored output. Otherwise an unchanged scene can change randomly between frames and waste computation.
+
+## 7. Applying the idea
+
+City generation can combine rectangular subdivision with road growth and candidate validation. Maze generation can combine randomized depth-first carving, additional passages and breadth-first search to verify reachability. These are examples of combining methods rather than relying on random placement alone.
+
+Related concepts: binary space partitioning, recursion, seeded randomness, determinism and termination.
+
+## 8. Review questions
+
+1. Can procedural generation be deterministic without a random seed? 2. Why might a valid generator output still be undesirable? 3. Does changing a seed guarantee different content? 4. Why should invalid candidate retries be bounded? 5. What is the expected number of coins in a corridor with 20 interior positions?
+
+**Answer**
+
+1. Yes: fixed rules and fixed inputs can produce identical output. 2. Constraints may establish validity without measuring variety or enjoyment. 3. No: different random sequences can map to the same output. 4. To avoid unbounded execution when a candidate is difficult or impossible to find. 5. Four in expectation; any individual layout can differ.
+
+## 9. Independent practice: guarantee one collectible
+
+Modify the corridor generator so there is exactly one C, placed at a random interior index, rather than a coin probability per cell. Length must now be at least 3. Preserve S and E, produce the requested length and retain repeatability. Test length 3, several length-12 seeds, and rejection of length 2.
+
+Try independently before revealing the solution.
+
+**Answer**
+
+Initialize the interior with floor characters, then select exactly one interior index. For length 3 the only legal index is 1. The resulting layout is SCE for every seed.
+
+**Solution**
+
+```csharp
+string Generate(int seed, int length)
+{
+    if (length < 3)
+        throw new ArgumentOutOfRangeException(nameof(length));
+
+    var random = new Random(seed);
+    var cells = new char[length];
+    cells[0] = 'S';
+    cells[length - 1] = 'E';
+
+    for (int i = 1; i < length - 1; i++)
+        cells[i] = '.';
+
+    cells[random.Next(1, length - 1)] = 'C';
+    return new string(cells);
+}
+```
+
+## References
+
+- [\[1\] Shaker, Togelius &amp; Nelson (2016), Procedural Content Generation in Games. Springer; introduction, constructive methods, search and evaluation chapters.](https://link.springer.com/book/10.1007/978-3-319-42716-4) — Concept, method families and evaluation background.
+- [\[2\] Microsoft Learn, System.Random (.NET 11 documentation).](https://learn.microsoft.com/en-us/dotnet/api/system.random?view=net-11.0) — Seeded PRNG behavior and version compatibility warning.
+- [\[3\] Summerville et al. (2018), Procedural Content Generation via Machine Learning.](https://arxiv.org/abs/1702.00539) — Distinguishes learned generation from constructive, search-based and solver-based approaches.
+- [\[4\] Microsoft Learn, Random.Next method.](https://learn.microsoft.com/en-us/dotnet/api/system.random.next?view=net-11.0) — Integer range and upper-bound semantics.
+- [Further reading: Procedural Content Generation via Machine Learning, second edition (2025), Springer.](https://link.springer.com/book/10.1007/978-3-031-84756-1) — Recent book edition; optional reading, not a prerequisite.
+
+## Validation
+
+Reviewed 2026-12-18 against the references above. C# examples inspected; compilation and execution not yet verified.
